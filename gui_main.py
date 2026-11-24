@@ -57,6 +57,15 @@ def main() -> int:
             padding: 1px 2px;
         }
         QFrame#card { background: #241d19; border: 1px solid #4c3b31; border-radius: 8px; }
+        QLabel#componentName { color: #fff8f2; font-weight: 650; }
+        QLabel#componentState { font-weight: 650; }
+        QLabel#componentState[state="installed"] { color: #8fd18f; }
+        QLabel#componentState[state="error"] { color: #ff8a7a; }
+        QLabel#componentState[state="stale"],
+        QLabel#componentState[state="not_installed"],
+        QLabel#componentState[state="unsupported"] { color: #ffc197; }
+        QLabel#componentProblems { color: #ff8a7a; }
+        QLabel#componentNotes { color: #b9aaa0; }
         QMessageBox QLabel { color: #f7f1ec; background: transparent; }
         QMessageBox QPushButton {
             min-width: 76px;

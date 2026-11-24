@@ -34,6 +34,15 @@ GoExport's default. Additional Flashvars can add new player values or override
 standard ones. Replacements are entered one per line as `name=value` and can
 reference runtime fields such as `{user_id}`.
 
+**Advanced ▸ Components ▸ Manage components…** opens the Components page,
+which shows and manages optional GoExport system integrations. Today that is
+the per-user `goexport://` URL protocol: its status (Installed, Not installed,
+Stale registration, Registration error, Unsupported), where it is registered,
+which GoExport it opens, and the actions that are currently safe (Install,
+Reinstall / Repair, Uninstall). Each action is confirmed first and runs in the
+background through GoExport's own `--json status`, `install protocol` and
+`uninstall protocol` commands; the GUI contains no registration code of its own.
+
 The **Browse** button beside each ID field opens an embedded browser for presets
 that define the corresponding browser-picker rule. The Video ID button accepts
 only matching video pages, while the User ID button accepts only matching user

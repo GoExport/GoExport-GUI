@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
 
 from goexport_gui.browser_dialog import BrowserDialog
 from goexport_gui.browser_picker import BrowserMatch, PickerField
+from goexport_gui.components import ComponentsDialog
 from goexport_gui.presets import load_presets
 from goexport_gui.service import GoExportService
 from goexport_gui.version import VERSION
@@ -327,6 +328,12 @@ class MainWindow(QMainWindow):
         self.no_flash_timeout.setToolTip(
             "Pass --no-flash-timeout instead of stopping when the Flash player takes too long to load."
         )
+        self.components_button = QPushButton("Manage components…")
+        self.components_button.setToolTip(
+            "Install, repair, or remove optional system integrations such as "
+            "the goexport:// URL protocol."
+        )
+        self.components_button.clicked.connect(self._open_components)
         self.verbose = QCheckBox("Enable verbose logging")
         self.verbose.setToolTip("Include GoExport debug messages in the details log.")
         form.addRow("Output", output_row)
@@ -358,8 +365,12 @@ class MainWindow(QMainWindow):
         form.addRow("OBS scene collection", self.obs_scene_collection)
         form.addRow("OBS WebSocket password", self.obs_password)
         form.addRow("OBS profile reuse", self.obs_force_profile)
+        form.addRow("Components", self.components_button)
         self._update_obs_controls()
         return panel
+
+    def _open_components(self) -> None:
+        ComponentsDialog(self).exec()
 
     def _update_obs_controls(self) -> None:
         enabled = self.capture_backend.currentData() == "obs"
