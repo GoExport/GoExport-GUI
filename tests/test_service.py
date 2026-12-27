@@ -60,7 +60,7 @@ class GoExportCancellationTests(unittest.TestCase):
         process.kill.assert_called_once_with()
 
 
-class GoExportOBSOptionTests(unittest.TestCase):
+class GoExportOptionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
@@ -90,29 +90,15 @@ class GoExportOBSOptionTests(unittest.TestCase):
             "flash_plugin_path": "",
             "flash_plugin_version": "",
             "ffmpeg_path": "",
-            "capture_backend": "obs",
-            "obs_host": "obs.example",
-            "obs_port": 4456,
-            "obs_profile": "Export Profile",
-            "obs_scene_collection": "Export Scenes",
-            "obs_password": "secret",
-            "obs_force_profile": True,
         }
 
-    def test_obs_arguments_are_forwarded(self):
-        service = GoExportService(self._options())
+    def test_capturekit_is_always_selected(self):
+        arguments = GoExportService(self._options())._arguments()
 
-        arguments = service._arguments()
-
-        self.assertIn("--capture-backend", arguments)
-        self.assertEqual(arguments[arguments.index("--capture-backend") + 1], "obs")
-        self.assertEqual(arguments[arguments.index("--obs-host") + 1], "obs.example")
-        self.assertEqual(arguments[arguments.index("--obs-port") + 1], "4456")
         self.assertEqual(
-            arguments[arguments.index("--obs-scene-collection") + 1],
-            "Export Scenes",
+            arguments[arguments.index("--capture-backend") + 1], "capturekit"
         )
-        self.assertIn("--obs-force-profile", arguments)
+        self.assertFalse([value for value in arguments if value.startswith("--obs")])
 
     def test_cli_is_always_started_in_json_auto_approval_mode(self):
         service = GoExportService(self._options())
@@ -124,7 +110,6 @@ class GoExportOBSOptionTests(unittest.TestCase):
 
     def test_capturekit_audio_modes_preserve_other_record_arguments(self):
         options = self._options()
-        options["capture_backend"] = "capturekit"
         baseline = GoExportService(options)._arguments()
         self.assertEqual(baseline[baseline.index("--capturekit-audio") + 1], "process")
         for mode in ("process", "system", "none"):
@@ -137,15 +122,6 @@ class GoExportOBSOptionTests(unittest.TestCase):
                 self.assertEqual(arguments[:index], baseline[:index])
                 self.assertEqual(arguments[index + 2 :], baseline[index + 2 :])
 
-    def test_obs_omits_capturekit_audio_for_every_selection(self):
-        options = self._options()
-        baseline = GoExportService(options)._arguments()
-        self.assertNotIn("--capturekit-audio", baseline)
-        for mode in ("process", "system", "none"):
-            with self.subTest(mode=mode):
-                options["capturekit_audio"] = mode
-                self.assertEqual(GoExportService(options)._arguments(), baseline)
-
     def test_appimage_finds_cli_beside_portable_artifact(self):
         appimage = "/opt/GoExport/GoExport-GUI-x86_64.AppImage"
         with (
@@ -155,19 +131,6 @@ class GoExportOBSOptionTests(unittest.TestCase):
             from goexport_gui.service import application_directory
 
             self.assertEqual(application_directory(), Path(appimage).resolve().parent)
-
-    def test_password_is_passed_in_child_environment(self):
-        service = GoExportService(self._options())
-        service.process = MagicMock()
-
-        with patch(
-            "goexport_gui.service.find_goexport_executable",
-            return_value=Path("C:/GoExport/GoExport.exe"),
-        ):
-            service.start()
-
-        environment = service.process.setProcessEnvironment.call_args.args[0]
-        self.assertEqual(environment.value("GOEXPORT_OBS_PASSWORD"), "secret")
 
 
 if __name__ == "__main__":

@@ -13,12 +13,15 @@ GUI_ROOT = Path(__file__).resolve().parent.parent
 if str(GUI_ROOT) not in sys.path:
     sys.path.insert(0, str(GUI_ROOT))
 
-from goexport_gui.browser_picker import BrowserMatch  # noqa: E402
-from goexport_gui.presets import Preset  # noqa: E402
+from goexport_gui.browser_picker import (  # noqa: E402
+    BrowserMatch,
+    browser_picker_config,
+)
+from goexport_gui.presets import Preset, load_presets  # noqa: E402
 from goexport_gui.service import GoExportService  # noqa: E402
 from goexport_gui.window import MainWindow  # noqa: E402
 from PyQt6.QtCore import Qt  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QDialog  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QDialog, QFormLayout  # noqa: E402
 
 
 class MainWindowBrowserPickerTests(unittest.TestCase):
@@ -32,6 +35,19 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.window.close()
 
+    def _use_preset_with_both_pickers(self) -> None:
+        picker = browser_picker_config(
+            {
+                "start_url": "https://wrapper.example/",
+                "video_url_regex": r"^https://wrapper\.example/movie/(?P<id>\w+)$",
+                "user_url_regex": r"^https://wrapper\.example/user/(?P<id>[0-9]+)$",
+            },
+            preset_name="Example",
+        )
+        self.window._presets = [Preset("Example", {}, picker)]
+        self.window.preset.setCurrentIndex(0)
+        self.window._apply_preset(0)
+
     def test_version_is_shown_in_status_bar(self):
         self.assertEqual(
             self.window.version_status.text(),
@@ -42,13 +58,12 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
         )
 
     def test_picker_availability_follows_selected_preset(self):
-        flashthemes = self.window.preset.findText("FlashThemes")
-        wrapper = self.window.preset.findText("Wrapper Offline 2.1+")
-
-        self.window.preset.setCurrentIndex(flashthemes)
+        self._use_preset_with_both_pickers()
         self.assertTrue(self.window.browse_video.isEnabled())
         self.assertTrue(self.window.browse_user.isEnabled())
-        self.window.preset.setCurrentIndex(wrapper)
+
+        self.window._presets = load_presets()
+        self.window._apply_preset(self.window.preset.findText("Wrapper Offline 2.1+"))
         self.assertTrue(self.window.browse_video.isEnabled())
         self.assertFalse(self.window.browse_user.isEnabled())
 
@@ -71,8 +86,7 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
         self.assertEqual(self.window.user_id.text(), "new-user")
 
     def test_cancel_does_not_update_either_field(self):
-        flashthemes = self.window.preset.findText("FlashThemes")
-        self.window.preset.setCurrentIndex(flashthemes)
+        self._use_preset_with_both_pickers()
         self.window.movie_id.setText("video")
         self.window.user_id.setText("user")
 
@@ -103,17 +117,15 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
         self.window._export_finished()
         self.assertFalse(self.window.cancel_export_button.isEnabled())
 
-    def test_obs_controls_follow_capture_backend(self):
-        self.assertEqual(self.window.capture_backend.currentData(), "capturekit")
-        self.assertFalse(self.window.obs_host.isEnabled())
-
-        self.window.capture_backend.setCurrentIndex(
-            self.window.capture_backend.findData("obs")
-        )
-
-        self.assertTrue(self.window.obs_host.isEnabled())
-        self.assertTrue(self.window.obs_password.isEnabled())
-        self.assertTrue(self.window.obs_force_profile.isEnabled())
+    def test_obs_options_are_not_offered(self):
+        form = self.window.capturekit_audio.parentWidget().layout()
+        labels = [
+            form.itemAt(row, QFormLayout.ItemRole.LabelRole).widget().text()
+            for row in range(form.rowCount())
+        ]
+        self.assertIn("Audio capture", labels)
+        self.assertNotIn("Capture backend", labels)
+        self.assertFalse([label for label in labels if "OBS" in label])
 
     def test_audio_modes_and_default(self):
         combo = self.window.capturekit_audio
@@ -130,29 +142,15 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
         for index in range(combo.count()):
             self.assertTrue(combo.itemData(index, Qt.ItemDataRole.ToolTipRole))
         form = combo.parentWidget().layout()
-        backend_row, _ = form.getWidgetPosition(self.window.capture_backend)
-        audio_row, _ = form.getWidgetPosition(combo)
-        self.assertEqual(audio_row, backend_row + 1)
         self.assertEqual(form.labelForField(combo).text(), "Audio capture")
 
-    def test_audio_selection_survives_switching_backends(self):
+    def test_audio_tooltip_follows_selection(self):
         combo = self.window.capturekit_audio
-        for mode in ("process", "system", "none"):
-            with self.subTest(mode=mode):
-                combo.setCurrentIndex(combo.findData(mode))
-                tooltip = combo.toolTip()
-                self.window.capture_backend.setCurrentIndex(
-                    self.window.capture_backend.findData("obs")
-                )
-                self.assertFalse(combo.isEnabled())
-                self.assertIn("OBS Studio manages audio separately", combo.toolTip())
-                self.window.capture_backend.setCurrentIndex(
-                    self.window.capture_backend.findData("capturekit")
-                )
-                self.assertTrue(combo.isEnabled())
-                self.assertEqual(combo.currentData(), mode)
-                self.assertEqual(combo.toolTip(), tooltip)
-                self.assertFalse(self.window.obs_host.isEnabled())
+        for index in range(combo.count()):
+            combo.setCurrentIndex(index)
+            self.assertEqual(
+                combo.toolTip(), combo.itemData(index, Qt.ItemDataRole.ToolTipRole)
+            )
 
     def test_audio_selection_reaches_record_command(self):
         self.window.movie_id.setText("movie")
@@ -196,30 +194,6 @@ class MainWindowBrowserPickerTests(unittest.TestCase):
             critical.call_args.args[2],
             "Connection failed\n\nOpen details for troubleshooting information.",
         )
-
-    def test_options_include_obs_settings(self):
-        self.window.movie_id.setText("movie")
-        self.window.capture_backend.setCurrentIndex(
-            self.window.capture_backend.findData("obs")
-        )
-        self.window.obs_host.setText("obs.example")
-        self.window.obs_port.setText("4456")
-        self.window.obs_profile.setText("Export Profile")
-        self.window.obs_scene_collection.setText("Export Scenes")
-        self.window.obs_password.setText("secret")
-        self.window.obs_force_profile.setChecked(True)
-
-        options = self.window._options()
-
-        self.assertIsNotNone(options)
-        assert options is not None
-        self.assertEqual(options["capture_backend"], "obs")
-        self.assertEqual(options["obs_host"], "obs.example")
-        self.assertEqual(options["obs_port"], 4456)
-        self.assertEqual(options["obs_profile"], "Export Profile")
-        self.assertEqual(options["obs_scene_collection"], "Export Scenes")
-        self.assertEqual(options["obs_password"], "secret")
-        self.assertTrue(options["obs_force_profile"])
 
 
 if __name__ == "__main__":

@@ -14,22 +14,16 @@ Install the minimal GUI dependencies into `.venv` and start the application:
 For exports, place the GoExport executable beside the GUI application. The GUI invokes
 GoExport's documented `--json -y record` CLI mode, so GoExport remains responsible
 for recording, bundled browser/Flash/FFmpeg dependencies, and output behavior.
-The Advanced section exposes every setting supported by GoExport's `record`
+The Advanced section exposes the common settings of GoExport's `record`
 command: output format and resolution, server/player URLs, outro behavior,
 widescreen mode, Electron integration, Flash timeout behavior, verbose logging,
-alternate Chromium, ChromeDriver, Flash, and FFmpeg settings, and the CaptureKit or
-OBS recording backend. Under **Capture backend**, **Audio capture** selects
+and alternate Chromium, ChromeDriver, Flash, and FFmpeg settings. The GUI always
+records with CaptureKit; the optional OBS backend is available only from the
+GoExport command line. **Audio capture** selects
 application audio (only this export's Chromium, the default), system audio
 (everything on the default output device), or no captured audio. If application
 audio is unsupported, select **System audio** or **No audio** and retry; the GUI
-never switches modes automatically. OBS manages its own audio, so this control
-is disabled while OBS is selected and retains your selection when you switch back.
-OBS settings include its WebSocket host, port, password,
-GoExport profile, and scene collection. The password field is masked and passed
-only to the child GoExport process; leaving it blank preserves an existing
-`GOEXPORT_OBS_PASSWORD` environment variable. Enable **Reuse and reconfigure an
-existing OBS profile** only when you explicitly want GoExport to take over the
-selected profile and scene collection. Leaving a runtime path blank uses
+never switches modes automatically. Leaving a runtime path blank uses
 GoExport's default. Additional Flashvars can add new player values or override
 standard ones. Replacements are entered one per line as `name=value` and can
 reference runtime fields such as `{user_id}`.
@@ -71,10 +65,10 @@ To enable the browser picker for a preset, add a nested table with a start URL
 and at least one URL regex. Every regex must contain a named `id` capture group:
 
 ```toml
-[preset.FlashThemes.browser_picker]
-start_url = "https://flashthemes.net/"
-video_url_regex = '^https://(?:www\.)?flashthemes\.net/movie/(?P<id>[A-Za-z0-9_-]+)/?(?:[?#].*)?$'
-user_url_regex = '^https://(?:www\.)?flashthemes\.net/user/(?P<id>[0-9]+)/?(?:[?#].*)?$'
+[preset.Example.browser_picker]
+start_url = "https://wrapper.example/"
+video_url_regex = '^https://(?:www\.)?wrapper\.example/movie/(?P<id>[A-Za-z0-9_-]+)/?(?:[?#].*)?$'
+user_url_regex = '^https://(?:www\.)?wrapper\.example/user/(?P<id>[0-9]+)/?(?:[?#].*)?$'
 ```
 
 `video_url_regex` and `user_url_regex` are independently optional, but at least

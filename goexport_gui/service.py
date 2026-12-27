@@ -113,11 +113,7 @@ class GoExportService(QObject):
     def start(self) -> None:
         executable = find_goexport_executable()
         self.process.setWorkingDirectory(str(executable.parent))
-        environment = child_environment()
-        password = self.options.get("obs_password", "")
-        if password:
-            environment.insert("GOEXPORT_OBS_PASSWORD", password)
-        self.process.setProcessEnvironment(environment)
+        self.process.setProcessEnvironment(child_environment())
         self.process.start(str(executable), self._arguments())
 
     def cancel(self) -> bool:
@@ -168,21 +164,11 @@ class GoExportService(QObject):
                 "-theme",
                 option["client_theme_path"],
                 "--capture-backend",
-                option["capture_backend"],
-                "--obs-host",
-                option["obs_host"],
-                "--obs-port",
-                str(option["obs_port"]),
-                "--obs-profile",
-                option["obs_profile"],
-                "--obs-scene-collection",
-                option["obs_scene_collection"],
+                "capturekit",
+                "--capturekit-audio",
+                option.get("capturekit_audio", "process"),
             ]
         )
-        if option["capture_backend"] == "capturekit":
-            arguments.extend(
-                ["--capturekit-audio", option.get("capturekit_audio", "process")]
-            )
         if option["user_id"]:
             arguments.extend(["-uid", option["user_id"]])
         if option["additional_flashvars"]:
@@ -208,8 +194,6 @@ class GoExportService(QObject):
             arguments.append("--electron")
         if option["no_flash_timeout"]:
             arguments.append("--no-flash-timeout")
-        if option["obs_force_profile"]:
-            arguments.append("--obs-force-profile")
         return arguments
 
     def _read_events(self) -> None:
