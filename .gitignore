@@ -17,6 +17,7 @@ htmlcov/
 build/
 dist/
 gui-build-output/
+package-appimage/
 *.spec.bak
 
 # Local GoExport output and diagnostics
